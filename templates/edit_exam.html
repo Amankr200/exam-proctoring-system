@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Edit Exam — {{ exam.title }} — ExamProctor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <style>
+    .form-page { display: flex; align-items: flex-start; justify-content: center; padding: 3rem 2rem; }
+    .form-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 2.5rem; width: 100%; max-width: 580px; animation: fadeSlideIn 0.4s ease; }
+    .form-card h1 { font-family: 'Space Grotesk', sans-serif; font-size: 1.4rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .form-card p { color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 2rem; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/dashboard" class="nav-brand"><div class="logo-icon">🎓</div>ExamProctor</a>
+    <div class="nav-links"><a href="/dashboard" class="btn btn-outline btn-sm">← Dashboard</a></div>
+  </nav>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}<div class="flashes">{% for cat,msg in messages %}<div class="alert alert-{{ cat }}">{{ msg }}</div>{% endfor %}</div>{% endif %}
+  {% endwith %}
+  <div class="form-page">
+    <div class="form-card">
+      <h1>⚙️ Edit Exam Settings</h1>
+      <p>Update the core configuration for "{{ exam.title }}".</p>
+      <form method="POST">
+        <div class="form-group">
+          <label class="form-label" for="title">Exam Title</label>
+          <input type="text" id="title" name="title" class="form-control" value="{{ exam.title }}" placeholder="e.g. Python Fundamentals" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="description">Description (optional)</label>
+          <textarea id="description" name="description" class="form-control" placeholder="Brief description of the exam…">{{ exam.description }}</textarea>
+        </div>
+        <div class="row-2">
+          <div class="form-group">
+            <label class="form-label" for="duration">Duration (mins)</label>
+            <input type="number" id="duration" name="duration" class="form-control" value="{{ exam.duration }}" min="1" max="480" required/>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="passing_score">Pass Mark (%)</label>
+            <input type="number" id="passing_score" name="passing_score" class="form-control" value="{{ exam.passing_score }}" min="1" max="100" required/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="max_attempts">Maximum Attempts</label>
+          <input type="number" id="max_attempts" name="max_attempts" class="form-control" value="{{ exam.max_attempts }}" min="1" max="10" required/>
+          <small style="color:var(--text-muted); font-size:0.75rem;">Number of times a student can take this exam.</small>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:0.5rem;">Save Changes</button>
+        <a href="/dashboard" class="btn btn-outline" style="width:100%; margin-top:0.75rem;">Cancel</a>
+      </form>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Student Dashboard — ExamProctor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <style>
+    .exam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.25rem; margin-bottom: 2.5rem; }
+    .exam-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.5rem;
+      display: flex; flex-direction: column; gap: 0.75rem;
+      transition: all 0.3s; position: relative; overflow: hidden;
+    }
+    .exam-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: var(--gradient);
+    }
+    .exam-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-glow); transform: translateY(-3px); }
+    .exam-card h3 { font-size: 1rem; font-weight: 700; }
+    .exam-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.82rem; color: var(--text-secondary); }
+    .exam-meta span { display: flex; align-items: center; gap: 5px; }
+    .attempts-section h2 { font-family: 'Space Grotesk', sans-serif; font-size: 1.25rem; font-weight: 700; margin-bottom: 1rem; }
+    .attempt-row { display: flex; align-items: center; justify-content: space-between; padding: 1rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; gap: 1rem; flex-wrap: wrap; }
+    .attempt-info h4 { font-size: 0.95rem; font-weight: 600; margin-bottom: 3px; }
+    .attempt-info p { font-size: 0.8rem; color: var(--text-secondary); }
+    .attempt-score { font-family: 'Space Grotesk', sans-serif; font-size: 1.4rem; font-weight: 700; }
+    .score-pass { color: var(--success); }
+    .score-fail { color: var(--danger); }
+    .taken-badge { position: absolute; top: 14px; right: 14px; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/dashboard" class="nav-brand"><div class="logo-icon">🎓</div>ExamProctor</a>
+    <div class="nav-links">
+      <span style="font-size:0.85rem; color:var(--text-secondary); padding:7px 12px;">👨‍🎓 {{ current_user.name }}</span>
+      <a href="{{ url_for('logout') }}" class="btn btn-outline btn-sm">Logout</a>
+    </div>
+  </nav>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flashes">
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }}">{{ msg }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <div class="container animate-in">
+    <div class="page-header">
+      <h1 class="page-title">Hello, {{ current_user.name.split()[0] }} 👋</h1>
+      <p class="page-subtitle">Choose an exam below. Webcam access required for proctoring.</p>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">Exams Taken</div>
+        <div class="stat-value">{{ attempts|selectattr('status', 'equalto', 'submitted')|list|length }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Passed</div>
+        <div class="stat-value">{{ attempts|selectattr('passed')|list|length }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Available Now</div>
+        <div class="stat-value">{{ exams|length }}</div>
+      </div>
+    </div>
+
+    <h2 style="font-family:'Space Grotesk',sans-serif; font-size:1.25rem; font-weight:700; margin-bottom:1rem;">Available Exams</h2>
+
+    {% if exams %}
+      <div class="exam-grid">
+        {% for exam in exams %}
+        <div class="exam-card">
+          {% if exam.id in taken_ids %}
+            <div class="taken-badge"><span class="badge badge-active">✔ Done</span></div>
+          {% endif %}
+          <h3>{{ exam.title }}</h3>
+          {% if exam.description %}<p class="text-muted text-sm">{{ exam.description[:80] }}{% if exam.description|length > 80 %}…{% endif %}</p>{% endif %}
+          <div class="exam-meta">
+            <span>⏱ {{ exam.duration }} min</span>
+            <span>❓ {{ exam.questions|length }} questions</span>
+            <span>🎯 Pass: {{ exam.passing_score }}%</span>
+            <span>🔄 Attempts Left: {{ exam.max_attempts - taken_counts.get(exam.id, 0) }}</span>
+          </div>
+          {% if taken_counts.get(exam.id, 0) < exam.max_attempts %}
+            <form method="POST" action="{{ url_for('start_exam', exam_id=exam.id) }}" style="margin-top:8px">
+              <button type="submit" class="btn btn-primary" style="width:100%">
+                {{ 'Continue Exam' if attempts|selectattr('exam_id','equalto',exam.id)|selectattr('status','equalto','in_progress')|list|length > 0 else 'Start Exam →' }}
+              </button>
+            </form>
+          {% else %}
+            {% for a in attempts %}
+              {% if a.exam_id == exam.id and a.status in ['submitted', 'terminated'] %}
+                {# Just show the latest result button if they have multiple #}
+                {% if loop.first %}
+                  <a href="{{ url_for('view_result', attempt_id=a.id) }}" class="btn btn-outline" style="width:100%; margin-top:8px;">View Latest Result</a>
+                {% endif %}
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card"><div style="text-align:center; padding:3rem; color:var(--text-secondary);">No exams available right now. Check back later!</div></div>
+    {% endif %}
+
+    {% if attempts %}
+      <div class="attempts-section">
+        <h2>My Attempts</h2>
+        {% for a in attempts %}
+        <div class="attempt-row">
+          <div class="attempt-info">
+            <h4>{{ a.exam.title }}</h4>
+            <p>{{ a.started_at.strftime('%d %b %Y, %I:%M %p') }} · {{ a.tab_switches }} tab switch(es)</p>
+          </div>
+          <div style="display:flex; align-items:center; gap:1rem;">
+            <div>
+              <div class="attempt-score {% if a.passed %}score-pass{% else %}score-fail{% endif %}">{{ a.percentage }}%</div>
+              <div style="font-size:0.78rem; color:var(--text-secondary);">{{ a.score }}/{{ a.total_marks }} marks</div>
+            </div>
+            <span class="badge {% if a.passed %}badge-pass{% else %}badge-fail{% endif %}">{{ 'PASS' if a.passed else 'FAIL' }}</span>
+            {% if a.status == 'submitted' or a.status == 'terminated' %}
+              <a href="{{ url_for('view_result', attempt_id=a.id) }}" class="btn btn-outline btn-sm">View</a>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</body>
+</html>

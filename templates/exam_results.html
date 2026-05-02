@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Results — {{ exam.title }} — ExamProctor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <style>
+    .status-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .chip-submitted { background: rgba(99,102,241,0.15); color: var(--accent); }
+    .chip-terminated { background: rgba(239,68,68,0.15); color: var(--danger); }
+    .chip-progress { background: rgba(245,158,11,0.15); color: var(--warning); }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/dashboard" class="nav-brand"><div class="logo-icon">🎓</div>ExamProctor</a>
+    <div class="nav-links"><a href="/dashboard" class="btn btn-outline btn-sm">← Dashboard</a></div>
+  </nav>
+
+  <div class="container animate-in">
+    <div class="page-header flex justify-between items-center">
+      <div>
+        <h1 class="page-title">📊 {{ exam.title }} — Results</h1>
+        <p class="page-subtitle">{{ attempts|length }} attempt(s) · Pass mark: {{ exam.passing_score }}%</p>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Attempts</div>
+        <div class="stat-value">{{ attempts|length }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Passed</div>
+        <div class="stat-value">{{ attempts|selectattr('passed')|list|length }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pass Rate</div>
+        <div class="stat-value">{% if attempts %}{{ ((attempts|selectattr('passed')|list|length / attempts|length)*100)|int }}%{% else %}—{% endif %}</div>
+      </div>
+    </div>
+
+    {% if attempts %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Student</th>
+            <th>Score</th>
+            <th>Percentage</th>
+            <th>Result</th>
+            <th>Status</th>
+            <th>Violations</th>
+            <th>Submitted</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in attempts %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td>
+              <div style="font-weight:600;">{{ a.student.name }}</div>
+              <div style="font-size:0.78rem; color:var(--text-secondary);">{{ a.student.email }}</div>
+            </td>
+            <td>{{ a.score|int }}/{{ a.total_marks }}</td>
+            <td>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div class="progress" style="width:80px;">
+                  <div class="progress-bar" style="width:{{ a.percentage }}%; background:{{ 'var(--success)' if a.passed else 'var(--danger)' }};"></div>
+                </div>
+                {{ a.percentage }}%
+              </div>
+            </td>
+            <td><span class="badge {% if a.passed %}badge-pass{% else %}badge-fail{% endif %}">{{ 'PASS' if a.passed else 'FAIL' }}</span></td>
+            <td>
+              <span class="status-chip {% if a.status=='submitted' %}chip-submitted{% elif a.status=='terminated' %}chip-terminated{% else %}chip-progress{% endif %}">
+                {{ a.status.title() }}
+              </span>
+            </td>
+            <td>
+              {% set viols = a.violations|from_json if a.violations else [] %}
+              {{ a.tab_switches }} tabs / {{ (a.violations | from_json)|length }} total
+            </td>
+            <td style="font-size:0.8rem; color:var(--text-secondary);">
+              {% if a.submitted_at %}{{ a.submitted_at.strftime('%d %b, %H:%M') }}{% else %}—{% endif %}
+            </td>
+            <td>
+              <a href="{{ url_for('attempt_detail', attempt_id=a.id) }}" class="btn btn-outline btn-sm">View</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <div class="card"><div style="text-align:center; padding:3rem; color:var(--text-secondary);">No attempts yet for this exam.</div></div>
+    {% endif %}
+  </div>
+</body>
+</html>

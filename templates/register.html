@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Register — ExamProctor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <style>
+    body { display: flex; flex-direction: column; min-height: 100vh; }
+    .auth-bg {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 2rem;
+      background: radial-gradient(ellipse 70% 50% at 50% 0%, rgba(99,102,241,0.18) 0%, transparent 70%);
+    }
+    .auth-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 20px; padding: 2.5rem;
+      width: 100%; max-width: 460px;
+      box-shadow: var(--shadow);
+      animation: fadeSlideIn 0.4s ease;
+    }
+    .auth-logo { text-align: center; margin-bottom: 1.75rem; }
+    .auth-logo .logo-circle {
+      width: 60px; height: 60px; border-radius: 18px;
+      background: var(--gradient); display: inline-flex;
+      align-items: center; justify-content: center;
+      font-size: 1.6rem; margin-bottom: 0.75rem;
+    }
+    .auth-logo h1 { font-family: 'Space Grotesk', sans-serif; font-size: 1.4rem; font-weight: 700; }
+    .auth-logo p { color: var(--text-secondary); font-size: 0.88rem; margin-top: 4px; }
+    .role-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1.25rem; }
+    .role-option { position: relative; }
+    .role-option input[type="radio"] { position: absolute; opacity: 0; width: 0; }
+    .role-label {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 6px; padding: 14px; border-radius: 12px;
+      border: 1.5px solid var(--border); cursor: pointer;
+      transition: all 0.2s; background: var(--bg-surface);
+    }
+    .role-label .role-icon { font-size: 1.4rem; }
+    .role-label .role-name { font-size: 0.88rem; font-weight: 600; color: var(--text-secondary); }
+    .role-option input:checked + .role-label { border-color: var(--accent); background: rgba(99,102,241,0.1); }
+    .role-option input:checked + .role-label .role-name { color: var(--accent); }
+    .auth-footer { text-align: center; margin-top: 1.25rem; font-size: 0.88rem; color: var(--text-secondary); }
+    .auth-footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="nav-brand"><div class="logo-icon">🎓</div>ExamProctor</a>
+  </nav>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flashes">
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }}">{{ msg }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <div class="auth-bg">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <div class="logo-circle">📝</div>
+        <h1>Create Account</h1>
+        <p>Join ExamProctor as a student or admin</p>
+      </div>
+
+      <form method="POST" action="{{ url_for('register') }}">
+        <div class="form-group">
+          <label class="form-label">I am a...</label>
+          <div class="role-selector">
+            <div class="role-option">
+              <input type="radio" name="role" id="role_student" value="student" checked/>
+              <label class="role-label" for="role_student">
+                <span class="role-icon">👨‍🎓</span>
+                <span class="role-name">Student</span>
+              </label>
+            </div>
+            <div class="role-option">
+              <input type="radio" name="role" id="role_admin" value="admin"/>
+              <label class="role-label" for="role_admin">
+                <span class="role-icon">👩‍💼</span>
+                <span class="role-name">Admin / Instructor</span>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="name">Full Name</label>
+          <input type="text" id="name" name="name" class="form-control" placeholder="John Doe" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="email">Email Address</label>
+          <input type="email" id="email" name="email" class="form-control" placeholder="you@example.com" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <input type="password" id="password" name="password" class="form-control" placeholder="Min 6 characters" required minlength="6"/>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:0.5rem;">Create Account →</button>
+      </form>
+
+      <div class="auth-footer">
+        Already have an account? <a href="{{ url_for('login') }}">Sign in</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

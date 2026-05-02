@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Result — {{ exam.title }} — ExamProctor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <style>
+    .result-hero {
+      padding: 3rem 2rem; text-align: center;
+      background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(99,102,241,0.15) 0%, transparent 70%);
+    }
+    .score-circle {
+      width: 150px; height: 150px; border-radius: 50%; margin: 0 auto 1.5rem;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      border: 4px solid;
+      position: relative;
+    }
+    .score-circle.pass { border-color: var(--success); box-shadow: 0 0 40px rgba(16,185,129,0.3); }
+    .score-circle.fail { border-color: var(--danger); box-shadow: 0 0 40px rgba(239,68,68,0.3); }
+    .score-pct { font-family: 'Space Grotesk', sans-serif; font-size: 2.4rem; font-weight: 800; }
+    .score-pct.pass { color: var(--success); }
+    .score-pct.fail { color: var(--danger); }
+    .score-label { font-size: 0.8rem; color: var(--text-secondary); }
+    .result-verdict { font-family: 'Space Grotesk', sans-serif; font-size: 1.8rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .result-verdict.pass { color: var(--success); }
+    .result-verdict.fail { color: var(--danger); }
+    .result-stats { display: flex; justify-content: center; gap: 2rem; margin-top: 1.5rem; flex-wrap: wrap; }
+    .result-stat { text-align: center; }
+    .result-stat .val { font-family: 'Space Grotesk', sans-serif; font-size: 1.4rem; font-weight: 700; }
+    .result-stat .lbl { font-size: 0.78rem; color: var(--text-secondary); }
+    /* REVIEW */
+    .review-section { max-width: 820px; margin: 0 auto; padding: 0 2rem 3rem; }
+    .q-review {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem;
+    }
+    .q-text { font-weight: 600; margin-bottom: 1rem; line-height: 1.6; }
+    .opt-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; font-size: 0.9rem; margin-bottom: 4px; }
+    .opt-row.correct-opt { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); color: var(--success); }
+    .opt-row.wrong-opt { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: var(--danger); }
+    .opt-row.neutral { border: 1px solid transparent; }
+    .opt-letter { font-weight: 700; width: 20px; }
+    .vio-list { max-width: 820px; margin: 0 auto; padding: 0 2rem 3rem; }
+    .vio-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.2); border-radius: 8px; margin-bottom: 8px; font-size: 0.88rem; }
+    .vio-type { font-weight: 600; color: var(--warning); }
+    .vio-time { color: var(--text-muted); font-size: 0.8rem; margin-left: auto; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/dashboard" class="nav-brand"><div class="logo-icon">🎓</div>ExamProctor</a>
+    <div class="nav-links">
+      <a href="/dashboard" class="btn btn-outline btn-sm">← Dashboard</a>
+    </div>
+  </nav>
+
+  <div class="result-hero animate-in">
+    <div class="score-circle {{ 'pass' if attempt.passed else 'fail' }}">
+      <div class="score-pct {{ 'pass' if attempt.passed else 'fail' }}">{{ attempt.percentage|int }}%</div>
+      <div class="score-label">Score</div>
+    </div>
+    <div class="result-verdict {{ 'pass' if attempt.passed else 'fail' }}">
+      {{ '🎉 Congratulations! You Passed!' if attempt.passed else '😔 Better Luck Next Time' }}
+    </div>
+    <p style="color:var(--text-secondary); font-size:0.95rem;">{{ exam.title }}</p>
+    <div class="result-stats">
+      <div class="result-stat"><div class="val">{{ attempt.score|int }}/{{ attempt.total_marks }}</div><div class="lbl">Marks</div></div>
+      <div class="result-stat"><div class="val">{{ exam.passing_score }}%</div><div class="lbl">Pass Mark</div></div>
+      <div class="result-stat"><div class="val">{{ attempt.tab_switches }}</div><div class="lbl">Tab Switches</div></div>
+      <div class="result-stat"><div class="val">{{ violations|length }}</div><div class="lbl">Violations</div></div>
+    </div>
+  </div>
+
+  {% if violations %}
+  <div class="vio-list">
+    <h2 style="font-family:'Space Grotesk',sans-serif; font-size:1.1rem; font-weight:700; margin-bottom:1rem;">⚠️ Violation Log</h2>
+    {% for v in violations %}
+    <div class="vio-item">
+      <span>🚨</span>
+      <span class="vio-type">{{ v.type.replace('_',' ').title() }}</span>
+      <span class="vio-time">{{ v.time[:19].replace('T',' ') }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="review-section">
+    <h2 style="font-family:'Space Grotesk',sans-serif; font-size:1.1rem; font-weight:700; margin-bottom:1rem;">📋 Answer Review</h2>
+    {% for q in questions %}
+      {% set user_ans = answers.get(q.id|string, '') %}
+      {% set is_correct = user_ans == q.correct %}
+      <div class="q-review">
+        <div class="q-text">
+          <span style="color:var(--text-muted); font-size:0.8rem; display:block; margin-bottom:4px;">Q{{ loop.index }}.</span>
+          {{ q.text }}
+          {% if is_correct %}
+            <span class="badge badge-pass" style="margin-left:8px;">✓ Correct</span>
+          {% elif user_ans %}
+            <span class="badge badge-fail" style="margin-left:8px;">✗ Wrong</span>
+          {% else %}
+            <span class="badge badge-warn" style="margin-left:8px;">— Skipped</span>
+          {% endif %}
+        </div>
+        {% for opt, letter in [(q.option_a,'A'),(q.option_b,'B'),(q.option_c,'C'),(q.option_d,'D')] %}
+          <div class="opt-row {% if letter == q.correct %}correct-opt{% elif letter == user_ans and user_ans != q.correct %}wrong-opt{% else %}neutral{% endif %}">
+            <span class="opt-letter">{{ letter }}.</span>
+            <span>{{ opt }}</span>
+            {% if letter == q.correct %}<span style="margin-left:auto; font-size:0.8rem;">✓ Correct Answer</span>{% endif %}
+            {% if letter == user_ans and user_ans != q.correct %}<span style="margin-left:auto; font-size:0.8rem;">Your Answer</span>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    <a href="/dashboard" class="btn btn-primary" style="margin-top:1rem;">← Back to Dashboard</a>
+  </div>
+</body>
+</html>

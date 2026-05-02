@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard — ExamProctor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <style>
+    .exam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.25rem; }
+    .exam-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.5rem;
+      display: flex; flex-direction: column; gap: 0.75rem;
+      transition: all 0.3s;
+    }
+    .exam-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-glow); }
+    .exam-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+    .exam-card h3 { font-size: 1rem; font-weight: 700; flex: 1; }
+    .exam-meta { display: flex; gap: 1rem; font-size: 0.82rem; color: var(--text-secondary); }
+    .exam-meta span { display: flex; align-items: center; gap: 5px; }
+    .exam-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .empty-state { text-align: center; padding: 4rem 2rem; color: var(--text-secondary); }
+    .empty-state .es-icon { font-size: 3rem; margin-bottom: 1rem; }
+    .empty-state h3 { font-size: 1.1rem; margin-bottom: 0.5rem; color: var(--text-primary); }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/dashboard" class="nav-brand"><div class="logo-icon">🎓</div>ExamProctor</a>
+    <div class="nav-links">
+      <span style="font-size:0.85rem; color:var(--text-secondary); padding:7px 12px;">👩‍💼 {{ current_user.name }}</span>
+      <a href="{{ url_for('logout') }}" class="btn btn-outline btn-sm">Logout</a>
+    </div>
+  </nav>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flashes">
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }}">{{ msg }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <div class="container animate-in">
+    <div class="page-header flex justify-between items-center">
+      <div>
+        <h1 class="page-title">Admin Dashboard</h1>
+        <p class="page-subtitle">Manage your exams and track student performance</p>
+      </div>
+      <a href="{{ url_for('create_exam') }}" class="btn btn-primary">+ New Exam</a>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Exams</div>
+        <div class="stat-value">{{ exams|length }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active Exams</div>
+        <div class="stat-value">{{ exams|selectattr('is_active')|list|length }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Attempts</div>
+        <div class="stat-value">{{ total_attempts }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Questions</div>
+        <div class="stat-value">{{ total_questions }}</div>
+      </div>
+    </div>
+
+    {% if exams %}
+      <div class="exam-grid">
+        {% for exam in exams %}
+        <div class="exam-card">
+          <div class="exam-card-top">
+            <h3>{{ exam.title }}</h3>
+            <span class="badge {% if exam.is_active %}badge-active{% else %}badge-inactive{% endif %}">
+              {{ '✔ Active' if exam.is_active else '✖ Inactive' }}
+            </span>
+          </div>
+          {% if exam.description %}
+            <p class="text-muted text-sm">{{ exam.description[:80] }}{% if exam.description|length > 80 %}…{% endif %}</p>
+          {% endif %}
+          <div class="exam-meta">
+            <span>⏱ {{ exam.duration }} min</span>
+            <span>❓ {{ exam.questions|length }} questions</span>
+            <span>🎯 Pass: {{ exam.passing_score }}%</span>
+            <span>🔄 Max Attempts: {{ exam.max_attempts }}</span>
+          </div>
+          <div class="exam-actions mt-1">
+            <a href="{{ url_for('edit_exam', exam_id=exam.id) }}" class="btn btn-outline btn-sm" title="Edit Settings">⚙ Settings</a>
+            <a href="{{ url_for('manage_questions', exam_id=exam.id) }}" class="btn btn-outline btn-sm">✏ Questions</a>
+            <a href="{{ url_for('exam_results', exam_id=exam.id) }}" class="btn btn-outline btn-sm">📊 Results</a>
+            <button class="btn btn-sm {% if exam.is_active %}badge-warn{% else %}badge-active{% endif %}"
+              onclick="toggleExam({{ exam.id }}, this)" id="toggle-{{ exam.id }}">
+              {{ '⏸ Disable' if exam.is_active else '▶ Enable' }}
+            </button>
+            <form method="POST" action="{{ url_for('delete_exam', exam_id=exam.id) }}" style="display:inline"
+              onsubmit="return confirm('Delete this exam and all its data?')">
+              <button type="submit" class="btn btn-danger btn-sm">🗑</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card">
+        <div class="empty-state">
+          <div class="es-icon">📋</div>
+          <h3>No exams yet</h3>
+          <p>Create your first exam to get started.</p>
+          <a href="{{ url_for('create_exam') }}" class="btn btn-primary mt-2">+ Create Exam</a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <script>
+    async function toggleExam(id, btn) {
+      const res = await fetch(`/admin/exam/${id}/toggle`, {method:'POST'});
+      const data = await res.json();
+      const badge = document.getElementById(`badge-${id}`) || btn.previousElementSibling;
+      btn.textContent = data.active ? '⏸ Disable' : '▶ Enable';
+      location.reload();
+    }
+  </script>
+</body>
+</html>
